@@ -1,17 +1,17 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { ArrowDownToLine, ArrowRight, Award, Bookmark, BookOpen, BriefcaseBusiness, CalendarDays, CheckCircle2, ChevronRight, Clock3, Download, FileText, GraduationCap, Heart, Lightbulb, MessageCircle, Play, Plus, Printer, Search, Send, ShieldAlert, ShieldCheck, UsersRound, Video, X } from 'lucide-react'
+import { ArrowDownToLine, ArrowRight, Award, Ban, Bookmark, BookOpen, BriefcaseBusiness, CalendarDays, CheckCircle2, ChevronRight, Clock3, Download, FileText, GraduationCap, Heart, Lightbulb, MapPin, MessageCircle, Navigation, Phone, Play, Plus, Printer, Search, Send, ShieldAlert, ShieldCheck, Siren, Trash2, UsersRound, Video, X } from 'lucide-react'
 import { academyCourses, competitions, courses, departments, institutionData, jobs, materials, regionalData, researchGroups, scholarships, students, studyGroups, tutors, universities, universityCompareData } from '../data/platformData.js'
 import { useApp } from '../context/AppContext.jsx'
 import useStoredState from '../hooks/useStoredState.js'
 
 const tabSets = {
   learning: [['overview', 'Overview'], ['courses', 'Courses'], ['materials', 'Study materials'], ['tutors', 'Tutors'], ['groups', 'Study groups'], ['progress', 'My progress']],
-  community: [['feed', 'Community feed'], ['students', 'Students'], ['research', 'Research groups'], ['rooms', 'Collaboration rooms'], ['mentors', 'Mentors']],
+  community: [['feed', 'Community feed'], ['messages', 'Messages'], ['students', 'Students'], ['departments', 'Department communities'], ['research', 'Research groups'], ['rooms', 'Collaboration rooms'], ['mentors', 'Mentors']],
   opportunities: [['browse', 'Discover'], ['saved', 'Saved'], ['preparation', 'Application prep']],
   innovation: [['overview', 'Innovation hub'], ['ideas', 'Submit an idea'], ['competitions', 'Competitions'], ['tutorials', 'Startup resources'], ['funding', 'Funding & mentors']],
-  safety: [['report', 'Report demo'], ['track', 'Track a demo'], ['education', 'Safety education'], ['referrals', 'Support directory']],
+  safety: [['report', 'Incident report'], ['sos', 'Emergency SOS'], ['contacts', 'Trusted contacts'], ['location', 'Location sharing'], ['checkin', 'Safety check-in'], ['track', 'Track report'], ['education', 'Safety education'], ['referrals', 'Support directory']],
   academy: [['catalog', 'Course catalog'], ['progress', 'My learning'], ['certificates', 'Certificates']],
   careers: [['jobs', 'Jobs & internships'], ['saved', 'Saved jobs'], ['cv', 'CV builder'], ['portfolio', 'Portfolio'], ['guidance', 'Career guidance']],
   institutions: [['overview', 'Overview'], ['compare', 'University comparison'], ['regional', 'Regional view'], ['export', 'Export reports']],
@@ -35,7 +35,12 @@ export default function ModuleWorkspaces({ id, view = 'overview', itemId }) {
 }
 
 function WorkspaceTabs({ id, view, items = tabSets[id] }) {
-  return <nav className="workspace-tabs" aria-label={`${id} workspace sections`}>{items.map(([key, label]) => <Link key={key} className={view === key ? 'active' : ''} to={`/module/${id}/${key}`}>{label}</Link>)}</nav>
+  const { t, language } = useApp()
+  const amLabels = {
+    'Community feed': 'የማህበረሰብ ፍላጎት', Messages: 'መልዕክቶች', Students: 'ተማሪዎች', 'Department communities': 'የዲፓርትመንት ማህበረሰቦች', 'Research groups': 'የጥናት ቡድኖች', 'Collaboration rooms': 'የትብብር ክፍሎች', Mentors: 'አማካሪዎች',
+    'Incident report': 'ክስተት ሪፖርት', 'Emergency SOS': 'የአደጋ ጊዜ SOS', 'Trusted contacts': 'የታመኑ እውቂያዎች', 'Location sharing': 'የአካባቢ መጋራት', 'Safety check-in': 'የደህንነት ምርመራ', 'Track report': 'ሪፖርት ክትትል', 'Safety education': 'የደህንነት ትምህርት', 'Support directory': 'የድጋፍ ዝርዝር',
+  }
+  return <nav className="workspace-tabs" aria-label={`${id} workspace sections`}>{items.map(([key, label]) => <Link key={key} className={view === key ? 'active' : ''} to={`/module/${id}/${key}`}>{language === 'am' ? (amLabels[label] || label) : label}</Link>)}</nav>
 }
 
 function SectionHeader({ eyebrow, title, description, action }) {
@@ -111,21 +116,80 @@ function GroupCreator({ onCreate }) {
 function CommunityWorkspace({ view, itemId }) {
   const [posts, setPosts] = useStoredState('safeher-community-posts', seedPosts)
   const [groups, setGroups] = useStoredState('safeher-community-groups', researchGroups)
+  const [conversations, setConversations] = useStoredState('safeher-conversations', {
+    'Hana Mekonnen': [{ id: 1, sender: 'Hana Mekonnen', text: 'Hi! Your study plan was helpful.', time: 'Yesterday, 18:20', received: true }],
+    'Mimi Tadesse': [{ id: 2, sender: 'You', text: 'Let us review the project together.', time: 'Today, 09:10', received: false }],
+  })
+  const [selectedStudent, setSelectedStudent] = useState(students[0]?.name || '')
+  const [messageDraft, setMessageDraft] = useState('')
+  const [blockedUsers, setBlockedUsers] = useStoredState('safeher-blocked-users', [])
+  const [reportLog, setReportLog] = useStoredState('safeher-community-reports', [])
+  const [joinedDepartments, setJoinedDepartments] = useStoredState('safeher-department-memberships', [])
+  const [joinedRooms, setJoinedRooms] = useStoredState('safeher-joined-rooms', [])
+  const [roomMessages, setRoomMessages] = useStoredState('safeher-room-messages', {})
+  const [roomDraft, setRoomDraft] = useState('')
+  const [selectedRoom, setSelectedRoom] = useState('')
+  const [mentorChat, setMentorChat] = useStoredState('safeher-mentor-chat', {})
+  const [selectedMentor, setSelectedMentor] = useState(tutors[0]?.name || '')
+  const [mentorDraft, setMentorDraft] = useState('')
+  const [chatLoading, setChatLoading] = useState(false)
   const [draft, setDraft] = useState('')
   const [groupName, setGroupName] = useState('')
   const [commentDraft, setCommentDraft] = useState({})
   const [message, setMessage] = useState('')
   const profile = students.find((student) => student.name.toLowerCase().startsWith((itemId || '').toLowerCase()))
+  function sendDirectMessage(event) {
+    event.preventDefault()
+    const text = messageDraft.trim()
+    if (!text) { setMessage('Enter a message before sending.'); return }
+    if (blockedUsers.includes(selectedStudent)) { setMessage('You have blocked this account. Unblock it before sending a message.'); return }
+    setChatLoading(true)
+    setConversations((current) => ({ ...current, [selectedStudent]: [...(current[selectedStudent] || []), { id: Date.now(), sender: 'You', text, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), received: false }] }))
+    setMessageDraft('')
+    setMessage(`Message sent locally to ${selectedStudent}.`)
+    window.setTimeout(() => {
+      setConversations((current) => ({ ...current, [selectedStudent]: [...(current[selectedStudent] || []), { id: Date.now() + 1, sender: selectedStudent, text: 'Thanks for your message. This is a simulated received response.', time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), received: true }] }))
+      setChatLoading(false)
+    }, 650)
+  }
+  function toggleBlock(name) {
+    if (!window.confirm(blockedUsers.includes(name) ? `Unblock ${name}?` : `Block ${name}? They will no longer appear as available for direct messaging.`)) return
+    setBlockedUsers(blockedUsers.includes(name) ? blockedUsers.filter((item) => item !== name) : [...blockedUsers, name])
+    setMessage(blockedUsers.includes(name) ? `${name} was unblocked.` : `${name} was blocked locally.`)
+  }
+  function reportAccount(name) {
+    if (!window.confirm(`Report ${name} for inappropriate conduct?`)) return
+    const reason = window.prompt('Add a short reason (optional):', '') || 'No reason provided'
+    setReportLog([{ id: Date.now(), account: name, reason, created: new Date().toLocaleString() }, ...reportLog])
+    setMessage(`Report for ${name} was recorded locally. No report was sent to a service.`)
+  }
+  function sendRoomMessage(event) {
+    event.preventDefault()
+    const text = roomDraft.trim()
+    if (!selectedRoom) { setMessage('Select a room before sending a message.'); return }
+    if (!text) { setMessage('Enter a discussion message.'); return }
+    setRoomMessages({ ...roomMessages, [selectedRoom]: [...(roomMessages[selectedRoom] || []), { id: Date.now(), sender: 'You', text, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }] })
+    setRoomDraft('')
+  }
+  function sendMentorMessage(event) {
+    event.preventDefault()
+    const text = mentorDraft.trim()
+    if (!text) { setMessage('Enter a mentor message.'); return }
+    setMentorChat({ ...mentorChat, [selectedMentor]: [...(mentorChat[selectedMentor] || []), { id: Date.now(), sender: 'You', text, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }] })
+    setMentorDraft('')
+  }
   function submitPost(event) { event.preventDefault(); setPosts([{ id: `post-${Date.now()}`, author: 'You', university: 'Your university', time: 'Just now', text: draft, likes: 0, liked: false, comments: [] }, ...posts]); setDraft(''); setMessage('Your post was saved in this browser.') }
   function toggleLike(id) { setPosts(posts.map((post) => post.id === id ? { ...post, liked: !post.liked, likes: post.likes + (post.liked ? -1 : 1) } : post)) }
   function addComment(post) { const text = commentDraft[post.id]?.trim(); if (!text) return; setPosts(posts.map((item) => item.id === post.id ? { ...item, comments: [...item.comments, text] } : item)); setCommentDraft({ ...commentDraft, [post.id]: '' }) }
   return <><WorkspaceTabs id="community" view={view}/>
     {view === 'profile' && profile && <><SectionHeader eyebrow="STUDENT PROFILE · SAMPLE" title={profile.name} description={`${profile.field} · ${profile.campus}`}/><div className="profile-detail-card"><span className="profile-initials large-initials">{profile.name.split(' ').map((part) => part[0]).join('')}</span><div><span className="sample-tag">STUDENT ACHIEVEMENT</span><h3>{profile.achievement}</h3><p>Connect through shared academic interests and campus communities.</p><button className="button button-soft" onClick={() => setMessage(`Connection request for ${profile.name} saved locally.`)}><Send size={15}/> Connect in demo</button></div></div><Notice>{message}</Notice></>}
+    {view === 'messages' && <><SectionHeader eyebrow="PRIVATE DEMO MESSAGES" title="Student conversations" description="Messages are browser-local demonstrations. No private message is sent to another person."/><div className="message-layout"><aside className="conversation-list"><strong>Conversations</strong>{students.map((student) => <button key={student.name} className={selectedStudent === student.name ? 'active' : ''} onClick={() => { setSelectedStudent(student.name); setMessage('') }}><span className="profile-initials small-initials">{student.name.split(' ').map((part) => part[0]).join('')}</span><span><b>{student.name}</b><small>{(conversations[student.name] || []).at(-1)?.text || 'Start a conversation'}</small></span></button>)}</aside><section className="conversation-panel"><header><div><strong>{selectedStudent}</strong><small>{blockedUsers.includes(selectedStudent) ? 'Blocked locally' : 'Direct message demo'}</small></div><div className="conversation-actions"><button className="icon-btn" title="Report account" onClick={() => reportAccount(selectedStudent)}><ShieldAlert size={17}/></button><button className="icon-btn" title={blockedUsers.includes(selectedStudent) ? 'Unblock account' : 'Block account'} onClick={() => toggleBlock(selectedStudent)}><Ban size={17}/></button></div></header><div className="message-thread" aria-live="polite">{(conversations[selectedStudent] || []).length ? (conversations[selectedStudent] || []).map((chat) => <article className={chat.received ? 'message received' : 'message sent'} key={chat.id}><p>{chat.text}</p><time>{chat.sender} · {chat.time}</time></article>) : <div className="workspace-empty"><MessageCircle size={22}/><strong>No messages yet</strong><p>Send the first browser-local message.</p></div>}{chatLoading && <p className="workspace-inline-notice">Simulating a received response…</p>}</div><form className="conversation-compose" onSubmit={sendDirectMessage}><input aria-label="Message" value={messageDraft} onChange={(event) => setMessageDraft(event.target.value)} maxLength="500" placeholder={blockedUsers.includes(selectedStudent) ? 'Unblock this account to send messages' : 'Write a message…'} disabled={blockedUsers.includes(selectedStudent) || chatLoading}/><button className="comment-send" disabled={blockedUsers.includes(selectedStudent) || chatLoading} aria-label="Send message"><Send size={16}/></button></form></section></div><Notice>{message}</Notice></>}
+    {view === 'departments' && <><SectionHeader eyebrow="DEPARTMENT COMMUNITIES" title="Find your department community" description="Join a campus community based on your field of study. Membership is stored locally."/><div className="workspace-card-grid">{departments.map((department) => <article className="workspace-card" key={department}><span className="card-icon"><UsersRound size={20}/></span><span className="sample-tag">COMMUNITY</span><h3>{department}</h3><p>Department students, study questions, and campus discussions.</p><div className="card-meta"><span>{joinedDepartments.includes(department) ? 'Member' : 'Not joined'}</span><span>Local community</span></div><button className="button button-soft" onClick={() => { setJoinedDepartments(joinedDepartments.includes(department) ? joinedDepartments.filter((item) => item !== department) : [...joinedDepartments, department]); setMessage(joinedDepartments.includes(department) ? `Left ${department}.` : `Joined ${department} locally.`) }}>{joinedDepartments.includes(department) ? 'Leave community' : 'Join community'} <ArrowRight size={15}/></button></article>)}</div><Notice>{message}</Notice></>}
     {view === 'feed' && <><SectionHeader eyebrow="STUDENT COMMUNITY" title="A campus community that moves with you" description="Share a learning win, find collaborators, and connect across Ethiopian university communities."/><form className="post-composer" onSubmit={submitPost}><label htmlFor="community-post">Start a thoughtful conversation</label><textarea id="community-post" required minLength="8" maxLength="500" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Share a study tip, a question, or a collaboration idea…"/><div><small>{draft.length}/500 · Posts are stored in this browser.</small><button className="button button-solid" type="submit"><Send size={15}/> Publish post</button></div></form><Notice>{message}</Notice><div className="community-feed">{posts.map((post) => <article className="feed-post" key={post.id}><div className="feed-author"><span className="profile-initials">{post.author.split(' ').map((part) => part[0]).join('')}</span><div><strong>{post.author}</strong><small>{post.university} · {post.time}</small></div></div><p>{post.text}</p><div className="feed-actions"><button className={post.liked ? 'liked' : ''} onClick={() => toggleLike(post.id)}><Heart size={16} fill={post.liked ? 'currentColor' : 'none'}/> {post.likes} likes</button><span><MessageCircle size={16}/> {post.comments.length} comments</span></div><div className="comment-list">{post.comments.map((comment, index) => <p key={`${post.id}-${index}`}><strong>Community member</strong> {comment}</p>)}</div><form className="comment-form" onSubmit={(event) => { event.preventDefault(); addComment(post) }}><input aria-label="Write a comment" value={commentDraft[post.id] || ''} onChange={(event) => setCommentDraft({ ...commentDraft, [post.id]: event.target.value })} placeholder="Add a useful comment…"/><button aria-label="Post comment"><Send size={15}/></button></form></article>)}</div></>}
     {view === 'students' && <><SectionHeader eyebrow="STUDENT DIRECTORY" title="Meet your campus peers" description="Discover women students, their interests, and achievements across sample university communities."/><div className="workspace-card-grid">{students.map((student) => <article className="workspace-card student-card" key={student.name}><span className="profile-initials">{student.name.split(' ').map((part) => part[0]).join('')}</span><h3>{student.name}</h3><p>{student.field} · {student.campus}</p><span className="achievement-chip"><Award size={14}/>{student.achievement}</span><Link className="button button-soft" to={`/module/community/profile/${encodeURIComponent(student.name.split(' ')[0])}`}>View student profile <ArrowRight size={15}/></Link></article>)}</div></>}
     {view === 'research' && <><SectionHeader eyebrow="RESEARCH NETWORK" title="Find a research group" description="Join a sample working group to explore shared questions and plan a collaboration."/><div className="workspace-card-grid">{groups.map((group) => <article className="workspace-card" key={group.name}><span className="card-icon"><Lightbulb size={20}/></span><span className="sample-tag">{group.field}</span><h3>{group.name}</h3><p>{group.campus}</p><div className="card-meta"><span>{group.members} student researchers</span><span>Open to collaborators</span></div><button className="button button-soft" onClick={() => setMessage(`Interest in ${group.name} saved locally.`)}>Request to join <ArrowRight size={15}/></button></article>)}</div><Notice>{message}</Notice></>}
-    {view === 'rooms' && <><SectionHeader eyebrow="COLLABORATION ROOMS" title="Make space for a shared idea" description="Create a small working room for a research question, class project, or campus initiative."/><form className="workspace-form inline-form" onSubmit={(event) => { event.preventDefault(); setGroups([...groups, { name: groupName, field: 'Student-led project', members: 1, campus: 'Cross-campus' }]); setGroupName(''); setMessage('Collaboration room created in this browser.') }}><label>Room name<input required minLength="4" value={groupName} onChange={(event) => setGroupName(event.target.value)} placeholder="e.g. Accessible campus maps"/></label><button className="button button-solid"><Plus size={16}/> Create collaboration room</button></form><div className="workspace-card-grid">{groups.map((group) => <article className="workspace-card" key={group.name}><span className="card-icon"><UsersRound size={20}/></span><h3>{group.name}</h3><p>{group.field} · {group.campus}</p><button className="button button-soft" onClick={() => setMessage(`Joined ${group.name} in this demo.`)}>Join room <ArrowRight size={15}/></button></article>)}</div><Notice>{message}</Notice></>}
-    {view === 'mentors' && <><SectionHeader eyebrow="MENTOR NETWORK" title="Discover academic mentors" description="Sample profiles for exploring mentorship by discipline. Mentor matches are demonstrations only."/><TutorList tutors={tutors} onRequest={(name) => setMessage(`Mentor request to ${name} saved locally.`)}/><Notice>{message}</Notice></>}
+    {view === 'rooms' && <><SectionHeader eyebrow="COLLABORATION ROOMS" title="Create and join discussion groups" description="Create a working room, join a group, and leave browser-local discussion messages."/><form className="workspace-form inline-form" onSubmit={(event) => { event.preventDefault(); const name = groupName.trim(); if (name.length < 4) { setMessage('Enter a room name with at least 4 characters.'); return }; setGroups([...groups, { name, field: 'Student-led project', members: 1, campus: 'Cross-campus' }]); setGroupName(''); setMessage('Discussion room created in this browser.') }}><label>Room name<input required minLength="4" value={groupName} onChange={(event) => setGroupName(event.target.value)} placeholder="e.g. Accessible campus maps"/></label><button className="button button-solid" type="submit"><Plus size={16}/> Create discussion room</button></form><div className="workspace-card-grid">{groups.map((group) => <article className="workspace-card" key={group.name}><span className="card-icon"><UsersRound size={20}/></span><h3>{group.name}</h3><p>{group.field} · {group.campus}</p><div className="card-meta"><span>{group.members} member(s)</span><span>{joinedRooms.includes(group.name) ? 'Joined' : 'Available'}</span></div><div className="card-actions"><button className="button button-soft" onClick={() => { setJoinedRooms(joinedRooms.includes(group.name) ? joinedRooms.filter((item) => item !== group.name) : [...joinedRooms, group.name]); setMessage(joinedRooms.includes(group.name) ? `Left ${group.name}.` : `Joined ${group.name} locally.`) }}>{joinedRooms.includes(group.name) ? 'Leave' : 'Join room'}</button>{joinedRooms.includes(group.name) && <button className="button button-soft" onClick={() => setSelectedRoom(group.name)}>Open discussion</button>}</div></article>)}</div>{selectedRoom && <section className="group-discussion"><header><div><span className="section-kicker">GROUP DISCUSSION</span><h3>{selectedRoom}</h3></div><button className="icon-btn" onClick={() => setSelectedRoom('')} aria-label="Close discussion"><X size={17}/></button></header><div className="message-thread group-thread">{(roomMessages[selectedRoom] || []).length ? (roomMessages[selectedRoom] || []).map((chat) => <article className="message sent" key={chat.id}><p>{chat.text}</p><time>{chat.sender} · {chat.time}</time></article>) : <p className="workspace-note-text">No recent messages. Start the discussion.</p>}</div><form className="conversation-compose" onSubmit={sendRoomMessage}><input value={roomDraft} onChange={(event) => setRoomDraft(event.target.value)} maxLength="500" placeholder="Write to the group…"/><button className="comment-send" aria-label="Send group message"><Send size={16}/></button></form></section>}<Notice>{message}</Notice></>}
+    {view === 'mentors' && <><SectionHeader eyebrow="MENTOR NETWORK" title="Communicate with a mentor" description="Choose an availability-supported mentor and use the browser-local message interface."/><div className="mentor-chat-layout"><div className="workspace-card-grid">{tutors.map((tutor) => <article className={`workspace-card tutor-card ${selectedMentor === tutor.name ? 'selected-card' : ''}`} key={tutor.name}><span className="profile-initials">{tutor.name.split(' ').map((part) => part[0]).join('')}</span><h3>{tutor.name}</h3><p>{tutor.field} · {tutor.university}</p><div className="card-meta"><span>Available {tutor.availability}</span><span>★ {tutor.rating}</span></div><button className="button button-soft" onClick={() => setSelectedMentor(tutor.name)}>Open communication <MessageCircle size={15}/></button></article>)}</div><section className="conversation-panel mentor-panel"><header><div><strong>{selectedMentor}</strong><small>Mentor availability: {tutors.find((item) => item.name === selectedMentor)?.availability || 'Not listed'}</small></div></header><div className="message-thread">{(mentorChat[selectedMentor] || []).map((chat) => <article className="message sent" key={chat.id}><p>{chat.text}</p><time>{chat.time}</time></article>)}</div>{(mentorChat[selectedMentor] || []).length === 0 && <div className="workspace-empty"><MessageCircle size={22}/><strong>No mentor messages yet</strong><p>This is a local demonstration and is not sent to a mentor.</p></div>}<form className="conversation-compose" onSubmit={sendMentorMessage}><input value={mentorDraft} onChange={(event) => setMentorDraft(event.target.value)} maxLength="500" placeholder="Write a mentor message…"/><button className="comment-send" aria-label="Send mentor message"><Send size={16}/></button></form></section></div><Notice>{message}</Notice></>}
   </>
 }
 
@@ -168,30 +232,118 @@ function IdeaForm({ onSubmit }) {
 }
 
 function SafetyWorkspace({ view }) {
-  const [reports, setReports] = useState([])
+  const [reports, setReports] = useStoredState('safeher-incident-reports', [])
   const [trackingRef, setTrackingRef] = useState('')
   const [tracked, setTracked] = useState(null)
+  const [selectedReport, setSelectedReport] = useState(null)
   const [notice, setNotice] = useState('')
   const [anonymous, setAnonymous] = useState(true)
+  const [sosConfirm, setSosConfirm] = useState(false)
+  const [sosStatus, setSosStatus] = useState('')
+  const [contacts, setContacts] = useStoredState('safeher-trusted-contacts', [])
+  const [contactDraft, setContactDraft] = useState({ name: '', phone: '', relationship: '' })
+  const [editingContact, setEditingContact] = useState(null)
+  const [locationStatus, setLocationStatus] = useState('Location sharing is off.')
+  const [locationData, setLocationData] = useState(null)
+  const [watchingLocation, setWatchingLocation] = useState(false)
+  const locationWatchRef = useRef(null)
+  const [checkIn, setCheckIn] = useStoredState('safeher-safety-checkin', null)
+  const [checkInDuration, setCheckInDuration] = useState('30')
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    if (!checkIn) return undefined
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [checkIn])
+  useEffect(() => () => {
+    if (locationWatchRef.current !== null && navigator.geolocation) navigator.geolocation.clearWatch(locationWatchRef.current)
+  }, [])
   function submitReport(event) {
     event.preventDefault()
     const form = event.currentTarget
-    const category = new FormData(form).get('category')
+    const data = new FormData(form)
+    const title = String(data.get('title') || '').trim()
+    const category = data.get('category')
+    const description = String(data.get('description') || '').trim()
+    const date = data.get('date')
+    const location = String(data.get('location') || '').trim()
+    if (title.length < 4) { setNotice('Enter a report title with at least 4 characters.'); return }
+    if (!category) { setNotice('Choose an incident category.'); return }
+    if (description.length < 10) { setNotice('Describe the incident with at least 10 characters.'); return }
+    if (!date) { setNotice('Choose the incident date.'); return }
     const reference = `SH-DEMO-${Date.now().toString(36).toUpperCase()}`
-    const report = { reference, category, anonymous, status: 'Demo received in this session', created: new Date().toLocaleString() }
+    const report = { reference, title, category, description, date, location, anonymous, status: 'Saved locally — no report was transmitted', created: new Date().toLocaleString() }
     setReports((current) => [report, ...current])
     setTracked(report)
     setTrackingRef(reference)
-    setNotice(`Demo reference: ${reference}`)
+    setNotice(`Private demo report saved for this session: ${reference}`)
     form.reset()
     setAnonymous(true)
   }
   function findReport(event) { event.preventDefault(); setTracked(reports.find((report) => report.reference === trackingRef.trim().toUpperCase()) || null) }
-  return <><WorkspaceTabs id="safety" view={view}/><div className="safety-demo-warning"><ShieldAlert size={20}/><div><strong>Frontend demo only · Not a secure reporting service</strong><p>Do not enter names, contact details, or sensitive disclosures. Nothing is transmitted. The form clears on submit, and only a non-persistent demo reference/status is held in memory until you leave or reload.</p></div></div>
-    {view === 'report' && <><SectionHeader eyebrow="SUPPORT DEMONSTRATION" title="Share only what is safe to share" description="This interactive example demonstrates a reporting flow; it does not contact a counsellor, university, police, or emergency service."/><form className="workspace-form safety-form" onSubmit={submitReport} autoComplete="off"><label>Concern category<select name="category" required><option value="">Choose a category</option>{['Sexual harassment', 'Gender-based violence', 'Discrimination', 'Bullying', 'Cyberbullying', 'Academic exploitation', 'Other student welfare concerns'].map((category) => <option key={category}>{category}</option>)}</select></label><label>What happened? (optional demo field)<textarea name="description" maxLength="1000" placeholder="Avoid names, locations, contact details, or sensitive personal information."/></label><label className="checkbox-row"><input type="checkbox" checked={anonymous} onChange={(event) => setAnonymous(event.target.checked)}/> Submit this demo anonymously</label><p className="privacy-callout">Your text is cleared when you submit and is never saved to localStorage or sessionStorage. The demo status is held in memory only.</p><button className="button button-solid"><ShieldCheck size={16}/> Preview demo report</button></form>{notice && <div className="workspace-note"><CheckCircle2 size={18}/><p>{notice} Keep it if you want to try the tracking tab before leaving this page.</p></div>}</>}
-    {view === 'track' && <><SectionHeader eyebrow="SESSION-ONLY TRACKING" title="Track a demo reference" description="References exist only in the current page session; they are not durable case identifiers."/><form className="workspace-form inline-form" onSubmit={findReport}><label>Demo reference<input value={trackingRef} onChange={(event) => setTrackingRef(event.target.value)} placeholder="SH-DEMO-…" required/></label><button className="button button-solid"><Search size={16}/> Find demo status</button></form>{tracked ? <article className="workspace-card tracking-result"><span className="sample-tag">SIMULATED STATUS</span><h3>{tracked.reference}</h3><p>{tracked.status}</p><div className="card-meta"><span>{tracked.category}</span><span>{tracked.created}</span></div></article> : trackingRef && <p className="workspace-note-text">No matching demo reference in this page session.</p>}</>}
+  function sendEmergencyAlert() {
+    setSosConfirm(false)
+    setSosStatus('SOS confirmed locally. No emergency alert was sent because no delivery service is connected.')
+  }
+  function saveContact(event) {
+    event.preventDefault()
+    const name = contactDraft.name.trim()
+    const phone = contactDraft.phone.trim()
+    const digits = phone.replace(/\D/g, '')
+    if (name.length < 2) { setNotice('Enter the trusted contact name.'); return }
+    if (digits.length < 7) { setNotice('Enter a valid phone number containing at least 7 digits.'); return }
+    if (!phone.match(/^[0-9+\s().-]+$/)) { setNotice('Phone number contains unsupported characters.'); return }
+    if (editingContact !== null) {
+      setContacts(contacts.map((contact, index) => index === editingContact ? { name, phone, relationship: contactDraft.relationship.trim() || 'Trusted contact' } : contact))
+      setNotice('Trusted contact updated locally.')
+    } else {
+      setContacts([...contacts, { name, phone, relationship: contactDraft.relationship.trim() || 'Trusted contact' }])
+      setNotice('Trusted contact added locally.')
+    }
+    setContactDraft({ name: '', phone: '', relationship: '' })
+    setEditingContact(null)
+  }
+  function removeContact(index) {
+    if (!window.confirm(`Remove ${contacts[index].name} from trusted contacts?`)) return
+    setContacts(contacts.filter((_, contactIndex) => contactIndex !== index))
+    setNotice('Trusted contact removed locally.')
+  }
+  function startLocationSharing() {
+    if (!navigator.geolocation) { setLocationStatus('Location services are unavailable in this browser.'); return }
+    setLocationStatus('Waiting for your location permission…')
+    locationWatchRef.current = navigator.geolocation.watchPosition(
+      (position) => { setLocationData({ latitude: position.coords.latitude, longitude: position.coords.longitude, accuracy: Math.round(position.coords.accuracy) }); setWatchingLocation(true); setLocationStatus('Location sharing is on. Coordinates are shown only on this device.') },
+      (error) => { setWatchingLocation(false); setLocationStatus(error.code === error.PERMISSION_DENIED ? 'Location permission was denied. Location sharing remains off.' : 'Location could not be obtained. Location sharing remains off.') },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 30000 }
+    )
+  }
+  function stopLocationSharing() {
+    if (locationWatchRef.current !== null) navigator.geolocation.clearWatch(locationWatchRef.current)
+    locationWatchRef.current = null
+    setWatchingLocation(false)
+    setLocationData(null)
+    setLocationStatus('Location sharing is off.')
+  }
+  function startCheckIn(event) {
+    event.preventDefault()
+    const minutes = Number(checkInDuration)
+    if (!Number.isInteger(minutes) || minutes < 5 || minutes > 240) { setNotice('Choose a check-in duration between 5 and 240 minutes.'); return }
+    const endTime = Date.now() + minutes * 60000
+    setCheckIn({ status: 'Active', startedAt: new Date().toISOString(), endTime, duration: minutes })
+    setNow(Date.now())
+    setNotice(`Safety check-in started for ${minutes} minutes. No alert is sent by this demo.`)
+  }
+  const checkInOverdue = checkIn && checkIn.status === 'Active' && now >= checkIn.endTime
+  return <><WorkspaceTabs id="safety" view={view}/>
+    <div className="safety-demo-warning"><ShieldAlert size={20}/><div><strong>Frontend safety demo · no emergency delivery service is connected</strong><p>Nothing is transmitted to police, universities, counsellors, or emergency services. Location and incident details remain under the browser controls described below.</p></div></div>
+    {view === 'report' && <><SectionHeader eyebrow="PRIVATE INCIDENT REPORTING" title="Record an incident privately" description="This form demonstrates a report flow. It does not send data anywhere and stores demo reports only in this browser."/><form className="workspace-form safety-form" onSubmit={submitReport} autoComplete="off"><label>Report title<input name="title" required minLength="4" maxLength="100" placeholder="Short, non-identifying report title"/></label><label>Incident category<select name="category" required><option value="">Choose a category</option>{['Sexual harassment', 'Gender-based violence', 'Discrimination', 'Bullying', 'Cyberbullying', 'Academic exploitation', 'Threat or intimidation', 'Other student welfare concern'].map((category) => <option key={category}>{category}</option>)}</select></label><label>What happened?<textarea name="description" required minLength="10" maxLength="1000" placeholder="Describe what happened without adding information you do not want to keep on this device."/></label><div className="safety-form-grid"><label>Incident date<input name="date" type="date" required max={new Date().toISOString().slice(0, 10)}/></label><label>Optional location<input name="location" maxLength="120" placeholder="General area only, if safe"/></label></div><label className="checkbox-row"><input type="checkbox" checked={anonymous} onChange={(event) => setAnonymous(event.target.checked)}/> Mark this demo report as anonymous</label><p className="privacy-callout">Demo report details are stored locally in this browser. They are never transmitted to an authority or external service.</p><button className="button button-solid" type="submit"><ShieldCheck size={16}/> Save private demo report</button></form>{notice && <div className="workspace-note"><CheckCircle2 size={18}/><p>{notice}</p></div>}<SectionHeader eyebrow="YOUR LOCAL REPORTS" title="Submitted reports" description="View demo reports stored on this device."/><div className="workspace-card-grid">{reports.length ? reports.map((report) => <article className="workspace-card" key={report.reference}><span className="sample-tag">LOCAL DEMO</span><h3>{report.title}</h3><p>{report.category}</p><div className="card-meta"><span>{report.date}</span><span>{report.reference}</span></div><button className="button button-soft" onClick={() => setSelectedReport(report)}>View details <ArrowRight size={15}/></button></article>) : <EmptyState title="No reports yet" text="Submit a demo report to see it here."/>}</div>{selectedReport && <Modal title={selectedReport.title} onClose={() => setSelectedReport(null)}><span className="sample-tag">LOCAL DEMO · NOT TRANSMITTED</span><div className="detail-grid"><span><b>Reference</b>{selectedReport.reference}</span><span><b>Category</b>{selectedReport.category}</span><span><b>Incident date</b>{selectedReport.date}</span><span><b>Optional location</b>{selectedReport.location || 'Not provided'}</span></div><p>{selectedReport.description}</p><p className="workspace-note-text">Created {selectedReport.created}. This report is demonstration data only.</p></Modal>}</>}
+    {view === 'sos' && <><SectionHeader eyebrow="EMERGENCY SOS" title="Prepare an emergency action" description="Confirmation is required. This frontend has no connection to emergency services or trusted contacts."/><article className="sos-panel"><Siren size={38}/><h3>Emergency SOS</h3><p>Use a real emergency service directly if you are in immediate danger. This button does not place a call or send an alert.</p>{contacts.length > 0 && <div className="sos-contact-list"><strong>Saved trusted contacts</strong>{contacts.map((contact, index) => <span key={`${contact.name}-${index}`}><b>{contact.name}</b> · {contact.phone}</span>)}</div>}{sosConfirm ? <div className="sos-confirmation" role="alertdialog" aria-modal="true"><strong>Confirm local SOS action?</strong><p>No alert or message will be delivered.</p><div className="card-actions"><button className="button button-solid" onClick={sendEmergencyAlert}>Confirm SOS</button><button className="button button-soft" onClick={() => { setSosConfirm(false); setSosStatus('SOS action cancelled. No alert was sent.') }}>Cancel</button></div></div> : <button className="sos-button" onClick={() => { setSosStatus(''); setSosConfirm(true) }}>Hold space: Activate SOS</button>}{sosStatus && <p className="sos-status" role="status">{sosStatus}</p>}{sosStatus && <button className="button button-soft" onClick={() => setSosStatus('')}>Reset SOS status</button>}</article></>}
+    {view === 'contacts' && <><SectionHeader eyebrow="TRUSTED EMERGENCY CONTACTS" title="Manage trusted contacts" description="Contact details are stored locally in this browser. They are not contacted automatically."/><form className="workspace-form" onSubmit={saveContact}><div className="safety-form-grid"><label>Full name<input value={contactDraft.name} onChange={(event) => setContactDraft({ ...contactDraft, name: event.target.value })} required maxLength="80" placeholder="Trusted person"/></label><label>Phone number<input value={contactDraft.phone} onChange={(event) => setContactDraft({ ...contactDraft, phone: event.target.value })} required placeholder="+251..."/></label></div><label>Relationship<select value={contactDraft.relationship} onChange={(event) => setContactDraft({ ...contactDraft, relationship: event.target.value })}><option value="">Choose a relationship</option><option>Family member</option><option>Friend</option><option>Mentor</option><option>University support</option><option>Other trusted person</option></select></label><button className="button button-solid" type="submit">{editingContact !== null ? 'Update contact' : 'Add trusted contact'} <Plus size={15}/></button></form>{contacts.length ? <div className="workspace-card-grid">{contacts.map((contact, index) => <article className="workspace-card" key={`${contact.name}-${index}`}><span className="card-icon"><Phone size={20}/></span><h3>{contact.name}</h3><p>{contact.relationship}</p><div className="card-meta"><span>{contact.phone}</span></div><div className="card-actions"><button className="button button-soft" onClick={() => { setEditingContact(index); setContactDraft(contact) }}>Edit</button><button className="icon-btn" onClick={() => removeContact(index)} aria-label={`Remove ${contact.name}`}><Trash2 size={17}/></button></div></article>)}</div> : <div className="workspace-empty"><Phone size={22}/><strong>No trusted contacts yet</strong><p>Add a person you would contact directly in an emergency.</p></div>}<Notice>{notice}</Notice></>}
+    {view === 'location' && <><SectionHeader eyebrow="OPTIONAL LOCATION SHARING" title="Choose whether to share location" description="Permission is requested only after you choose to share. Coordinates are not transmitted or saved."/><article className="location-panel"><MapPin size={28}/><h3>{locationStatus}</h3><p>SafeHer may only request your browser's location for this interface when you press “Share location.” You can stop sharing at any time. Browser permission can also be changed in browser settings.</p>{locationData && <div className="location-details"><strong>Approximate coordinates</strong><span>Latitude: {locationData.latitude.toFixed(5)}</span><span>Longitude: {locationData.longitude.toFixed(5)}</span><span>Accuracy: about {locationData.accuracy} metres</span></div>}<div className="card-actions">{!watchingLocation ? <button className="button button-solid" onClick={startLocationSharing}><Navigation size={15}/> Share location</button> : <button className="button button-soft" onClick={stopLocationSharing}>Stop location sharing</button>}</div></article></>}
+    {view === 'checkin' && <><SectionHeader eyebrow="SAFETY CHECK-IN" title="Set a personal check-in" description="The timer stays in this browser. No person is alerted and no message is sent when it becomes overdue."/><div className="checkin-grid"><form className="workspace-form" onSubmit={startCheckIn}><label>Check-in duration<select value={checkInDuration} onChange={(event) => setCheckInDuration(event.target.value)}><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option><option value="240">4 hours</option></select></label><button className="button button-solid" type="submit"><Clock3 size={16}/> Start safety check-in</button></form>{checkIn ? <article className={`checkin-status ${checkInOverdue ? 'overdue' : ''}`}><span className="section-kicker">{checkInOverdue ? 'OVERDUE' : 'ACTIVE CHECK-IN'}</span><h3>{checkInOverdue ? 'Check-in is overdue' : 'Waiting for completion'}</h3><p>Started {new Date(checkIn.startedAt).toLocaleString()} · Duration {checkIn.duration} minutes</p>{checkInOverdue ? <p>Nothing was sent automatically. Complete the check-in when safe.</p> : <p>Complete this check-in before the timer ends.</p>}<button className="button button-soft" onClick={() => { setCheckIn({ ...checkIn, status: 'Completed', completedAt: new Date().toISOString() }); setNotice('Safety check-in marked complete locally.') }}>{checkIn.status === 'Completed' ? 'Check-in completed' : 'Mark check-in complete'} <CheckCircle2 size={16}/></button></article> : <article className="checkin-status"><span className="section-kicker">NO ACTIVE CHECK-IN</span><h3>Start a timer when useful</h3><p>Choose a duration and complete the check-in manually.</p></article>}</div><Notice>{notice}</Notice></>}
+    {view === 'track' && <><SectionHeader eyebrow="LOCAL REPORT TRACKING" title="Track a saved demo report" description="References are looked up from demo reports stored in this browser."/><form className="workspace-form inline-form" onSubmit={findReport}><label>Demo reference<input value={trackingRef} onChange={(event) => setTrackingRef(event.target.value)} placeholder="SH-DEMO-…" required/></label><button className="button button-solid" type="submit"><Search size={16}/> Find demo status</button></form>{tracked ? <article className="workspace-card tracking-result"><span className="sample-tag">NOT TRANSMITTED</span><h3>{tracked.title}</h3><p>{tracked.status}</p><div className="card-meta"><span>{tracked.category}</span><span>{tracked.reference}</span><span>{tracked.created}</span></div>{tracked.location && <p>General location: {tracked.location}</p>}</article> : trackingRef && <p className="workspace-note-text">No matching demo report in this browser.</p>}</>}
     {view === 'education' && <><SectionHeader eyebrow="SAFETY EDUCATION" title="Know your options" description="General educational information only. For immediate danger, use a trusted local emergency service directly."/><div className="workspace-card-grid">{[['Digital boundaries', 'Review privacy settings, block unwanted contact, save evidence only if safe, and use trusted devices.'], ['Academic boundaries', 'Keep written records of academic decisions and seek a trusted student support contact when appropriate.'], ['Support planning', 'Consider who you trust, what feels safe to share, and what practical support you need next.']].map(([title, text]) => <article className="workspace-card" key={title}><span className="card-icon"><ShieldCheck size={20}/></span><h3>{title}</h3><p>{text}</p></article>)}</div></>}
-    {view === 'referrals' && <><SectionHeader eyebrow="SUPPORT DIRECTORY · SAMPLE" title="Explore support pathways" description="These are categories to help users think about support. No listed contact is currently verified or connected."/><div className="workspace-card-grid">{[['University student support', 'Ask your university to identify its official student affairs or women and gender office contact.'], ['Counselling and wellbeing', 'Check locally available campus or community counselling providers and their confidentiality policies.'], ['Legal information', 'Seek a locally qualified legal aid organization and confirm services, eligibility, and fees independently.'], ['Trusted person', 'A trusted friend, family member, faculty adviser, or mentor may help you consider next steps.']].map(([title, text]) => <article className="workspace-card" key={title}><span className="card-icon"><UsersRound size={20}/></span><span className="sample-tag">VERIFY LOCALLY</span><h3>{title}</h3><p>{text}</p></article>)}</div></>}
+    {view === 'referrals' && <><SectionHeader eyebrow="SUPPORT DIRECTORY" title="Support categories to verify locally" description="No contact number or organization is verified or connected here. Confirm official details directly with the provider."/><div className="workspace-card-grid">{[['University student support', 'A university student affairs, counselling, gender, or safeguarding office may help with campus procedures.'], ['Local counselling', 'A locally operating licensed or accredited counselling provider may offer confidential support.'], ['Legal information', 'A locally qualified legal aid provider can explain rights and procedures.'], ['Trusted support person', 'A trusted friend, family member, faculty adviser, or mentor may help with practical next steps.']].map(([title, text]) => <article className="workspace-card" key={title}><span className="card-icon"><UsersRound size={20}/></span><span className="sample-tag">VERIFY OFFICIALLY</span><h3>{title}</h3><p>{text}</p></article>)}</div><p className="workspace-note-text">This directory intentionally does not claim verification or invent emergency numbers. Contact details must be checked using the organization's official published channels.</p></>}
   </>
 }
 

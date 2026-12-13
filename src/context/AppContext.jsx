@@ -10,7 +10,12 @@ export function AppProvider({ children }) {
   const [notice, setNotice] = useState('')
   const [savedItems, setSavedItems] = useState(() => JSON.parse(localStorage.getItem('safeher-saved') || '[]'))
 
-  useEffect(() => { localStorage.setItem('safeher-language', language); document.documentElement.lang = language }, [language])
+  useEffect(() => {
+    localStorage.setItem('safeher-language', language)
+    document.documentElement.lang = language
+    document.documentElement.dir = 'ltr'
+    document.documentElement.classList.toggle('ethiopic-font', language === 'am')
+  }, [language])
   useEffect(() => { localStorage.setItem('safeher-theme', theme); document.documentElement.dataset.theme = theme }, [theme])
   useEffect(() => { if (user) localStorage.setItem('safeher-user', JSON.stringify(user)); else localStorage.removeItem('safeher-user') }, [user])
   useEffect(() => { localStorage.setItem('safeher-saved', JSON.stringify(savedItems)) }, [savedItems])

@@ -12,14 +12,9 @@ export const modules = [
 ]
 
 export const roles = [
-  { id: 'student', label: 'Student', icon: GraduationCap },
-  { id: 'tutor', label: 'Senior student tutor', icon: BookOpen },
-  { id: 'mentor', label: 'Academic mentor', icon: UsersRound },
-  { id: 'innovator', label: 'Innovator', icon: Lightbulb },
-  { id: 'gender-officer', label: 'Gender officer', icon: ShieldCheck },
-  { id: 'counsellor', label: 'Counsellor', icon: HeartHandshake },
-  { id: 'administrator', label: 'University administrator', icon: BriefcaseBusiness },
-  { id: 'government', label: 'Government monitor', icon: Sparkles },
+  { id: 'user', label: 'User', icon: GraduationCap },
+  { id: 'mentor', label: 'Mentor', icon: UsersRound },
+  { id: 'administrator', label: 'Administrator', icon: BriefcaseBusiness },
 ]
 
 export const opportunities = [
