@@ -35,24 +35,23 @@ export default function ModuleWorkspaces({ id, view = 'overview', itemId }) {
 }
 
 function WorkspaceTabs({ id, view, items = tabSets[id] }) {
-  const { t, language } = useApp()
-  const amLabels = {
-    'Community feed': 'የማህበረሰብ ፍላጎት', Messages: 'መልዕክቶች', Students: 'ተማሪዎች', 'Department communities': 'የዲፓርትመንት ማህበረሰቦች', 'Research groups': 'የጥናት ቡድኖች', 'Collaboration rooms': 'የትብብር ክፍሎች', Mentors: 'አማካሪዎች',
-    'Incident report': 'ክስተት ሪፖርት', 'Emergency SOS': 'የአደጋ ጊዜ SOS', 'Trusted contacts': 'የታመኑ እውቂያዎች', 'Location sharing': 'የአካባቢ መጋራት', 'Safety check-in': 'የደህንነት ምርመራ', 'Track report': 'ሪፖርት ክትትል', 'Safety education': 'የደህንነት ትምህርት', 'Support directory': 'የድጋፍ ዝርዝር',
-  }
-  return <nav className="workspace-tabs" aria-label={`${id} workspace sections`}>{items.map(([key, label]) => <Link key={key} className={view === key ? 'active' : ''} to={`/module/${id}/${key}`}>{language === 'am' ? (amLabels[label] || label) : label}</Link>)}</nav>
+  const { t } = useApp()
+  return <nav className="workspace-tabs" aria-label={`${id} workspace sections`}>{items.map(([key, label]) => <Link key={key} className={view === key ? 'active' : ''} to={`/module/${id}/${key}`}>{t(label)}</Link>)}</nav>
 }
 
 function SectionHeader({ eyebrow, title, description, action }) {
-  return <header className="workspace-section-heading"><div><span className="section-kicker">{eyebrow}</span><h2>{title}</h2>{description && <p>{description}</p>}</div>{action}</header>
+  const { t } = useApp()
+  return <header className="workspace-section-heading"><div><span className="section-kicker">{t(eyebrow)}</span><h2>{t(title)}</h2>{description && <p>{t(description)}</p>}</div>{action}</header>
 }
 
 function SearchBox({ value, onChange, placeholder = 'Search this workspace' }) {
-  return <label className="workspace-search"><Search size={18}/><input value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder}/></label>
+  const { t } = useApp()
+  return <label className="workspace-search"><Search size={18}/><input value={value} onChange={(event) => onChange(event.target.value)} placeholder={t(placeholder)}/></label>
 }
 
 function EmptyState({ title, text }) {
-  return <div className="workspace-empty"><Search size={22}/><strong>{title}</strong><p>{text}</p></div>
+  const { t } = useApp()
+  return <div className="workspace-empty"><Search size={22}/><strong>{t(title)}</strong><p>{t(text)}</p></div>
 }
 
 function ActionButton({ children, ...props }) {
@@ -114,6 +113,7 @@ function GroupCreator({ onCreate }) {
 }
 
 function CommunityWorkspace({ view, itemId }) {
+  const { t } = useApp()
   const [posts, setPosts] = useStoredState('safeher-community-posts', seedPosts)
   const [groups, setGroups] = useStoredState('safeher-community-groups', researchGroups)
   const [conversations, setConversations] = useStoredState('safeher-conversations', {
@@ -141,40 +141,40 @@ function CommunityWorkspace({ view, itemId }) {
   function sendDirectMessage(event) {
     event.preventDefault()
     const text = messageDraft.trim()
-    if (!text) { setMessage('Enter a message before sending.'); return }
-    if (blockedUsers.includes(selectedStudent)) { setMessage('You have blocked this account. Unblock it before sending a message.'); return }
+    if (!text) { setMessage('messageEmptyError'); return }
+    if (blockedUsers.includes(selectedStudent)) { setMessage('blockedMessageError'); return }
     setChatLoading(true)
     setConversations((current) => ({ ...current, [selectedStudent]: [...(current[selectedStudent] || []), { id: Date.now(), sender: 'You', text, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), received: false }] }))
     setMessageDraft('')
-    setMessage(`Message sent locally to ${selectedStudent}.`)
+    setMessage({ key: 'messageSentLocal', values: { name: selectedStudent } })
     window.setTimeout(() => {
       setConversations((current) => ({ ...current, [selectedStudent]: [...(current[selectedStudent] || []), { id: Date.now() + 1, sender: selectedStudent, text: 'Thanks for your message. This is a simulated received response.', time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), received: true }] }))
       setChatLoading(false)
     }, 650)
   }
   function toggleBlock(name) {
-    if (!window.confirm(blockedUsers.includes(name) ? `Unblock ${name}?` : `Block ${name}? They will no longer appear as available for direct messaging.`)) return
+    if (!window.confirm(t(blockedUsers.includes(name) ? 'accountUnblockConfirm' : 'accountBlockConfirm', { name }))) return
     setBlockedUsers(blockedUsers.includes(name) ? blockedUsers.filter((item) => item !== name) : [...blockedUsers, name])
-    setMessage(blockedUsers.includes(name) ? `${name} was unblocked.` : `${name} was blocked locally.`)
+    setMessage({ key: blockedUsers.includes(name) ? 'accountUnblockedNotice' : 'accountBlockedNotice', values: { name } })
   }
   function reportAccount(name) {
-    if (!window.confirm(`Report ${name} for inappropriate conduct?`)) return
-    const reason = window.prompt('Add a short reason (optional):', '') || 'No reason provided'
+    if (!window.confirm(t('accountReportConfirm', { name }))) return
+    const reason = window.prompt(t('accountReportReason'), '') || t('noReasonProvided')
     setReportLog([{ id: Date.now(), account: name, reason, created: new Date().toLocaleString() }, ...reportLog])
-    setMessage(`Report for ${name} was recorded locally. No report was sent to a service.`)
+    setMessage({ key: 'reportAccountRecorded', values: { name } })
   }
   function sendRoomMessage(event) {
     event.preventDefault()
     const text = roomDraft.trim()
-    if (!selectedRoom) { setMessage('Select a room before sending a message.'); return }
-    if (!text) { setMessage('Enter a discussion message.'); return }
+    if (!selectedRoom) { setMessage('roomSelectError'); return }
+    if (!text) { setMessage('discussionEmptyError'); return }
     setRoomMessages({ ...roomMessages, [selectedRoom]: [...(roomMessages[selectedRoom] || []), { id: Date.now(), sender: 'You', text, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }] })
     setRoomDraft('')
   }
   function sendMentorMessage(event) {
     event.preventDefault()
     const text = mentorDraft.trim()
-    if (!text) { setMessage('Enter a mentor message.'); return }
+    if (!text) { setMessage('mentorMessageError'); return }
     setMentorChat({ ...mentorChat, [selectedMentor]: [...(mentorChat[selectedMentor] || []), { id: Date.now(), sender: 'You', text, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }] })
     setMentorDraft('')
   }
@@ -232,6 +232,7 @@ function IdeaForm({ onSubmit }) {
 }
 
 function SafetyWorkspace({ view }) {
+  const { t } = useApp()
   const [reports, setReports] = useStoredState('safeher-incident-reports', [])
   const [trackingRef, setTrackingRef] = useState('')
   const [tracked, setTracked] = useState(null)
@@ -243,7 +244,7 @@ function SafetyWorkspace({ view }) {
   const [contacts, setContacts] = useStoredState('safeher-trusted-contacts', [])
   const [contactDraft, setContactDraft] = useState({ name: '', phone: '', relationship: '' })
   const [editingContact, setEditingContact] = useState(null)
-  const [locationStatus, setLocationStatus] = useState('Location sharing is off.')
+  const [locationStatus, setLocationStatus] = useState('locationOff')
   const [locationData, setLocationData] = useState(null)
   const [watchingLocation, setWatchingLocation] = useState(false)
   const locationWatchRef = useRef(null)
@@ -267,53 +268,53 @@ function SafetyWorkspace({ view }) {
     const description = String(data.get('description') || '').trim()
     const date = data.get('date')
     const location = String(data.get('location') || '').trim()
-    if (title.length < 4) { setNotice('Enter a report title with at least 4 characters.'); return }
-    if (!category) { setNotice('Choose an incident category.'); return }
-    if (description.length < 10) { setNotice('Describe the incident with at least 10 characters.'); return }
-    if (!date) { setNotice('Choose the incident date.'); return }
+    if (title.length < 4) { setNotice('safetyTitleError'); return }
+    if (!category) { setNotice('safetyCategoryError'); return }
+    if (description.length < 10) { setNotice('safetyDescriptionError'); return }
+    if (!date) { setNotice('safetyDateError'); return }
     const reference = `SH-DEMO-${Date.now().toString(36).toUpperCase()}`
     const report = { reference, title, category, description, date, location, anonymous, status: 'Saved locally — no report was transmitted', created: new Date().toLocaleString() }
     setReports((current) => [report, ...current])
     setTracked(report)
     setTrackingRef(reference)
-    setNotice(`Private demo report saved for this session: ${reference}`)
+    setNotice({ key: 'safetyReportSaved', values: { reference } })
     form.reset()
     setAnonymous(true)
   }
   function findReport(event) { event.preventDefault(); setTracked(reports.find((report) => report.reference === trackingRef.trim().toUpperCase()) || null) }
   function sendEmergencyAlert() {
     setSosConfirm(false)
-    setSosStatus('SOS confirmed locally. No emergency alert was sent because no delivery service is connected.')
+    setSosStatus('sosConfirmedLocal')
   }
   function saveContact(event) {
     event.preventDefault()
     const name = contactDraft.name.trim()
     const phone = contactDraft.phone.trim()
     const digits = phone.replace(/\D/g, '')
-    if (name.length < 2) { setNotice('Enter the trusted contact name.'); return }
-    if (digits.length < 7) { setNotice('Enter a valid phone number containing at least 7 digits.'); return }
-    if (!phone.match(/^[0-9+\s().-]+$/)) { setNotice('Phone number contains unsupported characters.'); return }
+    if (name.length < 2) { setNotice('trustedNameError'); return }
+    if (digits.length < 7) { setNotice('trustedPhoneError'); return }
+    if (!phone.match(/^[0-9+\s().-]+$/)) { setNotice('trustedPhoneCharsError'); return }
     if (editingContact !== null) {
       setContacts(contacts.map((contact, index) => index === editingContact ? { name, phone, relationship: contactDraft.relationship.trim() || 'Trusted contact' } : contact))
-      setNotice('Trusted contact updated locally.')
+      setNotice('trustedContactUpdated')
     } else {
       setContacts([...contacts, { name, phone, relationship: contactDraft.relationship.trim() || 'Trusted contact' }])
-      setNotice('Trusted contact added locally.')
+      setNotice('trustedContactAdded')
     }
     setContactDraft({ name: '', phone: '', relationship: '' })
     setEditingContact(null)
   }
   function removeContact(index) {
-    if (!window.confirm(`Remove ${contacts[index].name} from trusted contacts?`)) return
+    if (!window.confirm(t('removeContactConfirm', { name: contacts[index].name }))) return
     setContacts(contacts.filter((_, contactIndex) => contactIndex !== index))
-    setNotice('Trusted contact removed locally.')
+    setNotice('trustedContactRemoved')
   }
   function startLocationSharing() {
-    if (!navigator.geolocation) { setLocationStatus('Location services are unavailable in this browser.'); return }
-    setLocationStatus('Waiting for your location permission…')
+    if (!navigator.geolocation) { setLocationStatus('unsupportedLocation'); return }
+    setLocationStatus('locationPermissionPending')
     locationWatchRef.current = navigator.geolocation.watchPosition(
-      (position) => { setLocationData({ latitude: position.coords.latitude, longitude: position.coords.longitude, accuracy: Math.round(position.coords.accuracy) }); setWatchingLocation(true); setLocationStatus('Location sharing is on. Coordinates are shown only on this device.') },
-      (error) => { setWatchingLocation(false); setLocationStatus(error.code === error.PERMISSION_DENIED ? 'Location permission was denied. Location sharing remains off.' : 'Location could not be obtained. Location sharing remains off.') },
+      (position) => { setLocationData({ latitude: position.coords.latitude, longitude: position.coords.longitude, accuracy: Math.round(position.coords.accuracy) }); setWatchingLocation(true); setLocationStatus('locationOnLocal') },
+      (error) => { setWatchingLocation(false); setLocationStatus(error.code === error.PERMISSION_DENIED ? 'locationPermissionDenied' : 'locationUnavailable') },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 30000 }
     )
   }
@@ -322,25 +323,25 @@ function SafetyWorkspace({ view }) {
     locationWatchRef.current = null
     setWatchingLocation(false)
     setLocationData(null)
-    setLocationStatus('Location sharing is off.')
+    setLocationStatus('locationOff')
   }
   function startCheckIn(event) {
     event.preventDefault()
     const minutes = Number(checkInDuration)
-    if (!Number.isInteger(minutes) || minutes < 5 || minutes > 240) { setNotice('Choose a check-in duration between 5 and 240 minutes.'); return }
+    if (!Number.isInteger(minutes) || minutes < 5 || minutes > 240) { setNotice('checkinDurationError'); return }
     const endTime = Date.now() + minutes * 60000
     setCheckIn({ status: 'Active', startedAt: new Date().toISOString(), endTime, duration: minutes })
     setNow(Date.now())
-    setNotice(`Safety check-in started for ${minutes} minutes. No alert is sent by this demo.`)
+    setNotice({ key: 'checkinStarted', values: { minutes } })
   }
   const checkInOverdue = checkIn && checkIn.status === 'Active' && now >= checkIn.endTime
   return <><WorkspaceTabs id="safety" view={view}/>
-    <div className="safety-demo-warning"><ShieldAlert size={20}/><div><strong>Frontend safety demo · no emergency delivery service is connected</strong><p>Nothing is transmitted to police, universities, counsellors, or emergency services. Location and incident details remain under the browser controls described below.</p></div></div>
-    {view === 'report' && <><SectionHeader eyebrow="PRIVATE INCIDENT REPORTING" title="Record an incident privately" description="This form demonstrates a report flow. It does not send data anywhere and stores demo reports only in this browser."/><form className="workspace-form safety-form" onSubmit={submitReport} autoComplete="off"><label>Report title<input name="title" required minLength="4" maxLength="100" placeholder="Short, non-identifying report title"/></label><label>Incident category<select name="category" required><option value="">Choose a category</option>{['Sexual harassment', 'Gender-based violence', 'Discrimination', 'Bullying', 'Cyberbullying', 'Academic exploitation', 'Threat or intimidation', 'Other student welfare concern'].map((category) => <option key={category}>{category}</option>)}</select></label><label>What happened?<textarea name="description" required minLength="10" maxLength="1000" placeholder="Describe what happened without adding information you do not want to keep on this device."/></label><div className="safety-form-grid"><label>Incident date<input name="date" type="date" required max={new Date().toISOString().slice(0, 10)}/></label><label>Optional location<input name="location" maxLength="120" placeholder="General area only, if safe"/></label></div><label className="checkbox-row"><input type="checkbox" checked={anonymous} onChange={(event) => setAnonymous(event.target.checked)}/> Mark this demo report as anonymous</label><p className="privacy-callout">Demo report details are stored locally in this browser. They are never transmitted to an authority or external service.</p><button className="button button-solid" type="submit"><ShieldCheck size={16}/> Save private demo report</button></form>{notice && <div className="workspace-note"><CheckCircle2 size={18}/><p>{notice}</p></div>}<SectionHeader eyebrow="YOUR LOCAL REPORTS" title="Submitted reports" description="View demo reports stored on this device."/><div className="workspace-card-grid">{reports.length ? reports.map((report) => <article className="workspace-card" key={report.reference}><span className="sample-tag">LOCAL DEMO</span><h3>{report.title}</h3><p>{report.category}</p><div className="card-meta"><span>{report.date}</span><span>{report.reference}</span></div><button className="button button-soft" onClick={() => setSelectedReport(report)}>View details <ArrowRight size={15}/></button></article>) : <EmptyState title="No reports yet" text="Submit a demo report to see it here."/>}</div>{selectedReport && <Modal title={selectedReport.title} onClose={() => setSelectedReport(null)}><span className="sample-tag">LOCAL DEMO · NOT TRANSMITTED</span><div className="detail-grid"><span><b>Reference</b>{selectedReport.reference}</span><span><b>Category</b>{selectedReport.category}</span><span><b>Incident date</b>{selectedReport.date}</span><span><b>Optional location</b>{selectedReport.location || 'Not provided'}</span></div><p>{selectedReport.description}</p><p className="workspace-note-text">Created {selectedReport.created}. This report is demonstration data only.</p></Modal>}</>}
-    {view === 'sos' && <><SectionHeader eyebrow="EMERGENCY SOS" title="Prepare an emergency action" description="Confirmation is required. This frontend has no connection to emergency services or trusted contacts."/><article className="sos-panel"><Siren size={38}/><h3>Emergency SOS</h3><p>Use a real emergency service directly if you are in immediate danger. This button does not place a call or send an alert.</p>{contacts.length > 0 && <div className="sos-contact-list"><strong>Saved trusted contacts</strong>{contacts.map((contact, index) => <span key={`${contact.name}-${index}`}><b>{contact.name}</b> · {contact.phone}</span>)}</div>}{sosConfirm ? <div className="sos-confirmation" role="alertdialog" aria-modal="true"><strong>Confirm local SOS action?</strong><p>No alert or message will be delivered.</p><div className="card-actions"><button className="button button-solid" onClick={sendEmergencyAlert}>Confirm SOS</button><button className="button button-soft" onClick={() => { setSosConfirm(false); setSosStatus('SOS action cancelled. No alert was sent.') }}>Cancel</button></div></div> : <button className="sos-button" onClick={() => { setSosStatus(''); setSosConfirm(true) }}>Hold space: Activate SOS</button>}{sosStatus && <p className="sos-status" role="status">{sosStatus}</p>}{sosStatus && <button className="button button-soft" onClick={() => setSosStatus('')}>Reset SOS status</button>}</article></>}
-    {view === 'contacts' && <><SectionHeader eyebrow="TRUSTED EMERGENCY CONTACTS" title="Manage trusted contacts" description="Contact details are stored locally in this browser. They are not contacted automatically."/><form className="workspace-form" onSubmit={saveContact}><div className="safety-form-grid"><label>Full name<input value={contactDraft.name} onChange={(event) => setContactDraft({ ...contactDraft, name: event.target.value })} required maxLength="80" placeholder="Trusted person"/></label><label>Phone number<input value={contactDraft.phone} onChange={(event) => setContactDraft({ ...contactDraft, phone: event.target.value })} required placeholder="+251..."/></label></div><label>Relationship<select value={contactDraft.relationship} onChange={(event) => setContactDraft({ ...contactDraft, relationship: event.target.value })}><option value="">Choose a relationship</option><option>Family member</option><option>Friend</option><option>Mentor</option><option>University support</option><option>Other trusted person</option></select></label><button className="button button-solid" type="submit">{editingContact !== null ? 'Update contact' : 'Add trusted contact'} <Plus size={15}/></button></form>{contacts.length ? <div className="workspace-card-grid">{contacts.map((contact, index) => <article className="workspace-card" key={`${contact.name}-${index}`}><span className="card-icon"><Phone size={20}/></span><h3>{contact.name}</h3><p>{contact.relationship}</p><div className="card-meta"><span>{contact.phone}</span></div><div className="card-actions"><button className="button button-soft" onClick={() => { setEditingContact(index); setContactDraft(contact) }}>Edit</button><button className="icon-btn" onClick={() => removeContact(index)} aria-label={`Remove ${contact.name}`}><Trash2 size={17}/></button></div></article>)}</div> : <div className="workspace-empty"><Phone size={22}/><strong>No trusted contacts yet</strong><p>Add a person you would contact directly in an emergency.</p></div>}<Notice>{notice}</Notice></>}
-    {view === 'location' && <><SectionHeader eyebrow="OPTIONAL LOCATION SHARING" title="Choose whether to share location" description="Permission is requested only after you choose to share. Coordinates are not transmitted or saved."/><article className="location-panel"><MapPin size={28}/><h3>{locationStatus}</h3><p>SafeHer may only request your browser's location for this interface when you press “Share location.” You can stop sharing at any time. Browser permission can also be changed in browser settings.</p>{locationData && <div className="location-details"><strong>Approximate coordinates</strong><span>Latitude: {locationData.latitude.toFixed(5)}</span><span>Longitude: {locationData.longitude.toFixed(5)}</span><span>Accuracy: about {locationData.accuracy} metres</span></div>}<div className="card-actions">{!watchingLocation ? <button className="button button-solid" onClick={startLocationSharing}><Navigation size={15}/> Share location</button> : <button className="button button-soft" onClick={stopLocationSharing}>Stop location sharing</button>}</div></article></>}
-    {view === 'checkin' && <><SectionHeader eyebrow="SAFETY CHECK-IN" title="Set a personal check-in" description="The timer stays in this browser. No person is alerted and no message is sent when it becomes overdue."/><div className="checkin-grid"><form className="workspace-form" onSubmit={startCheckIn}><label>Check-in duration<select value={checkInDuration} onChange={(event) => setCheckInDuration(event.target.value)}><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option><option value="240">4 hours</option></select></label><button className="button button-solid" type="submit"><Clock3 size={16}/> Start safety check-in</button></form>{checkIn ? <article className={`checkin-status ${checkInOverdue ? 'overdue' : ''}`}><span className="section-kicker">{checkInOverdue ? 'OVERDUE' : 'ACTIVE CHECK-IN'}</span><h3>{checkInOverdue ? 'Check-in is overdue' : 'Waiting for completion'}</h3><p>Started {new Date(checkIn.startedAt).toLocaleString()} · Duration {checkIn.duration} minutes</p>{checkInOverdue ? <p>Nothing was sent automatically. Complete the check-in when safe.</p> : <p>Complete this check-in before the timer ends.</p>}<button className="button button-soft" onClick={() => { setCheckIn({ ...checkIn, status: 'Completed', completedAt: new Date().toISOString() }); setNotice('Safety check-in marked complete locally.') }}>{checkIn.status === 'Completed' ? 'Check-in completed' : 'Mark check-in complete'} <CheckCircle2 size={16}/></button></article> : <article className="checkin-status"><span className="section-kicker">NO ACTIVE CHECK-IN</span><h3>Start a timer when useful</h3><p>Choose a duration and complete the check-in manually.</p></article>}</div><Notice>{notice}</Notice></>}
+    <div className="safety-demo-warning"><ShieldAlert size={20}/><div><strong>{t('Frontend safety demo · no emergency delivery service is connected')}</strong><p>{t('Nothing is transmitted to police, universities, counsellors, or emergency services. Location and incident details remain under the browser controls described below.')}</p></div></div>
+    {view === 'report' && <><SectionHeader eyebrow="PRIVATE INCIDENT REPORTING" title="Record an incident privately" description="This form demonstrates a report flow. It does not send data anywhere and stores demo reports only in this browser."/><form className="workspace-form safety-form" onSubmit={submitReport} autoComplete="off"><label>{t('Report title')}<input name="title" required minLength="4" maxLength="100" placeholder={t('Short, non-identifying report title')}/></label><label>{t('Incident category')}<select name="category" required><option value="">{t('Choose a category')}</option>{['Sexual harassment', 'Gender-based violence', 'Discrimination', 'Bullying', 'Cyberbullying', 'Academic exploitation', 'Threat or intimidation', 'Other student welfare concern'].map((category) => <option key={category} value={category}>{t(category)}</option>)}</select></label><label>{t('What happened?')}<textarea name="description" required minLength="10" maxLength="1000" placeholder={t('Describe what happened without adding information you do not want to keep on this device.')}/></label><div className="safety-form-grid"><label>{t('Incident date')}<input name="date" type="date" required max={new Date().toISOString().slice(0, 10)}/></label><label>{t('Optional location')}<input name="location" maxLength="120" placeholder={t('General area only, if safe')}/></label></div><label className="checkbox-row"><input type="checkbox" checked={anonymous} onChange={(event) => setAnonymous(event.target.checked)}/>{t('Mark this demo report as anonymous')}</label><p className="privacy-callout">{t('Demo report details are stored locally in this browser. They are never transmitted to an authority or external service.')}</p><button className="button button-solid" type="submit"><ShieldCheck size={16}/>{t('Save private demo report')}</button></form>{notice && <div className="workspace-note"><CheckCircle2 size={18}/><p>{t(notice)}</p></div>}<SectionHeader eyebrow="YOUR LOCAL REPORTS" title="Submitted reports" description="View demo reports stored on this device."/><div className="workspace-card-grid">{reports.length ? reports.map((report) => <article className="workspace-card" key={report.reference}><span className="sample-tag">{t('LOCAL DEMO')}</span><h3>{report.title}</h3><p>{t(report.category)}</p><div className="card-meta"><span>{report.date}</span><span>{report.reference}</span></div><button className="button button-soft" onClick={() => setSelectedReport(report)}>{t('View details')} <ArrowRight size={15}/></button></article>) : <EmptyState title="No reports yet" text="Submit a demo report to see it here."/>}</div>{selectedReport && <Modal title={selectedReport.title} onClose={() => setSelectedReport(null)}><span className="sample-tag">{t('LOCAL DEMO · NOT TRANSMITTED')}</span><div className="detail-grid"><span><b>{t('Reference')}</b>{selectedReport.reference}</span><span><b>{t('Category')}</b>{t(selectedReport.category)}</span><span><b>{t('Incident date')}</b>{selectedReport.date}</span><span><b>{t('Optional location')}</b>{selectedReport.location || t('Not provided')}</span></div><p>{selectedReport.description}</p><p className="workspace-note-text">{t('Created')} {selectedReport.created}. {t('This report is demonstration data only.')}</p></Modal>}</>}
+    {view === 'sos' && <><SectionHeader eyebrow="EMERGENCY SOS" title="Prepare an emergency action" description="Confirmation is required. This frontend has no connection to emergency services or trusted contacts."/><article className="sos-panel"><Siren size={38}/><h3>{t('emergencySos')}</h3><p>{t('Use a real emergency service directly if you are in immediate danger. This button does not place a call or send an alert.')}</p>{contacts.length > 0 && <div className="sos-contact-list"><strong>{t('Saved trusted contacts')}</strong>{contacts.map((contact, index) => <span key={`${contact.name}-${index}`}><b>{contact.name}</b> · {contact.phone}</span>)}</div>}{sosConfirm ? <div className="sos-confirmation" role="alertdialog" aria-modal="true"><strong>{t('Confirm local SOS action?')}</strong><p>{t('No alert or message will be delivered.')}</p><div className="card-actions"><button className="button button-solid" onClick={sendEmergencyAlert}>{t('Confirm SOS')}</button><button className="button button-soft" onClick={() => { setSosConfirm(false); setSosStatus('sosCancelled') }}>{t('cancel')}</button></div></div> : <button className="sos-button" onClick={() => { setSosStatus(''); setSosConfirm(true) }}>{t('Hold space: Activate SOS')}</button>}{sosStatus && <p className="sos-status" role="status">{t(sosStatus)}</p>}{sosStatus && <button className="button button-soft" onClick={() => setSosStatus('')}>{t('Reset SOS status')}</button>}</article></>}
+    {view === 'contacts' && <><SectionHeader eyebrow="TRUSTED EMERGENCY CONTACTS" title="Manage trusted contacts" description="Contact details are stored locally in this browser. They are not contacted automatically."/><form className="workspace-form" onSubmit={saveContact}><div className="safety-form-grid"><label>{t('fullName')}<input value={contactDraft.name} onChange={(event) => setContactDraft({ ...contactDraft, name: event.target.value })} required maxLength="80" placeholder={t('Trusted person')}/></label><label>{t('phone')}<input value={contactDraft.phone} onChange={(event) => setContactDraft({ ...contactDraft, phone: event.target.value })} required placeholder="+251..."/></label></div><label>{t('Relationship')}<select value={contactDraft.relationship} onChange={(event) => setContactDraft({ ...contactDraft, relationship: event.target.value })}><option value="">{t('Choose a relationship')}</option>{['Family member', 'Friend', 'Mentor', 'University support', 'Other trusted person'].map((relationship) => <option key={relationship} value={relationship}>{t(relationship)}</option>)}</select></label><button className="button button-solid" type="submit">{editingContact !== null ? t('Update contact') : t('Add trusted contact')} <Plus size={15}/></button></form>{contacts.length ? <div className="workspace-card-grid">{contacts.map((contact, index) => <article className="workspace-card" key={`${contact.name}-${index}`}><span className="card-icon"><Phone size={20}/></span><h3>{contact.name}</h3><p>{t(contact.relationship)}</p><div className="card-meta"><span>{contact.phone}</span></div><div className="card-actions"><button className="button button-soft" onClick={() => { setEditingContact(index); setContactDraft(contact) }}>{t('edit')}</button><button className="icon-btn" onClick={() => removeContact(index)} aria-label={`${t('remove')} ${contact.name}`}><Trash2 size={17}/></button></div></article>)}</div> : <div className="workspace-empty"><Phone size={22}/><strong>{t('No trusted contacts yet')}</strong><p>{t('Add a person you would contact directly in an emergency.')}</p></div>}<Notice>{notice}</Notice></>}
+    {view === 'location' && <><SectionHeader eyebrow="OPTIONAL LOCATION SHARING" title="Choose whether to share location" description="Permission is requested only after you choose to share. Coordinates are not transmitted or saved."/><article className="location-panel"><MapPin size={28}/><h3>{t(locationStatus)}</h3><p>{t('SafeHer may only request your browser location for this interface when you press Share location. You can stop sharing at any time. Browser permission can also be changed in browser settings.')}</p>{locationData && <div className="location-details"><strong>{t('Approximate coordinates')}</strong><span>{t('Latitude')}: {locationData.latitude.toFixed(5)}</span><span>{t('Longitude')}: {locationData.longitude.toFixed(5)}</span><span>{t('Accuracy')}: {t('about')} {locationData.accuracy} {t('metres')}</span></div>}<div className="card-actions">{!watchingLocation ? <button className="button button-solid" onClick={startLocationSharing}><Navigation size={15}/> {t('Share location')}</button> : <button className="button button-soft" onClick={stopLocationSharing}>{t('Stop location sharing')}</button>}</div></article></>}
+    {view === 'checkin' && <><SectionHeader eyebrow="SAFETY CHECK-IN" title="Set a personal check-in" description="The timer stays in this browser. No person is alerted and no message is sent when it becomes overdue."/><div className="checkin-grid"><form className="workspace-form" onSubmit={startCheckIn}><label>{t('Check-in duration')}<select value={checkInDuration} onChange={(event) => setCheckInDuration(event.target.value)}><option value="5">5 {t('minutes')}</option><option value="15">15 {t('minutes')}</option><option value="30">30 {t('minutes')}</option><option value="60">1 {t('hour')}</option><option value="120">2 {t('hours')}</option><option value="240">4 {t('hours')}</option></select></label><button className="button button-solid" type="submit"><Clock3 size={16}/> {t('Start safety check-in')}</button></form>{checkIn ? <article className={`checkin-status ${checkInOverdue ? 'overdue' : ''}`}><span className="section-kicker">{t(checkInOverdue ? 'OVERDUE' : 'ACTIVE CHECK-IN')}</span><h3>{t(checkInOverdue ? 'Check-in is overdue' : 'Waiting for completion')}</h3><p>{t('Started')} {new Date(checkIn.startedAt).toLocaleString()} · {t('Duration')} {checkIn.duration} {t('minutes')}</p>{checkInOverdue ? <p>{t('Nothing was sent automatically. Complete the check-in when safe.')}</p> : <p>{t('Complete this check-in before the timer ends.')}</p>}<button className="button button-soft" onClick={() => { setCheckIn({ ...checkIn, status: 'Completed', completedAt: new Date().toISOString() }); setNotice('checkinCompletedLocally') }}>{t(checkIn.status === 'Completed' ? 'Check-in completed' : 'Mark check-in complete')} <CheckCircle2 size={16}/></button></article> : <article className="checkin-status"><span className="section-kicker">{t('NO ACTIVE CHECK-IN')}</span><h3>{t('Start a timer when useful')}</h3><p>{t('Choose a duration and complete the check-in manually.')}</p></article>}</div><Notice>{notice}</Notice></>}
     {view === 'track' && <><SectionHeader eyebrow="LOCAL REPORT TRACKING" title="Track a saved demo report" description="References are looked up from demo reports stored in this browser."/><form className="workspace-form inline-form" onSubmit={findReport}><label>Demo reference<input value={trackingRef} onChange={(event) => setTrackingRef(event.target.value)} placeholder="SH-DEMO-…" required/></label><button className="button button-solid" type="submit"><Search size={16}/> Find demo status</button></form>{tracked ? <article className="workspace-card tracking-result"><span className="sample-tag">NOT TRANSMITTED</span><h3>{tracked.title}</h3><p>{tracked.status}</p><div className="card-meta"><span>{tracked.category}</span><span>{tracked.reference}</span><span>{tracked.created}</span></div>{tracked.location && <p>General location: {tracked.location}</p>}</article> : trackingRef && <p className="workspace-note-text">No matching demo report in this browser.</p>}</>}
     {view === 'education' && <><SectionHeader eyebrow="SAFETY EDUCATION" title="Know your options" description="General educational information only. For immediate danger, use a trusted local emergency service directly."/><div className="workspace-card-grid">{[['Digital boundaries', 'Review privacy settings, block unwanted contact, save evidence only if safe, and use trusted devices.'], ['Academic boundaries', 'Keep written records of academic decisions and seek a trusted student support contact when appropriate.'], ['Support planning', 'Consider who you trust, what feels safe to share, and what practical support you need next.']].map(([title, text]) => <article className="workspace-card" key={title}><span className="card-icon"><ShieldCheck size={20}/></span><h3>{title}</h3><p>{text}</p></article>)}</div></>}
     {view === 'referrals' && <><SectionHeader eyebrow="SUPPORT DIRECTORY" title="Support categories to verify locally" description="No contact number or organization is verified or connected here. Confirm official details directly with the provider."/><div className="workspace-card-grid">{[['University student support', 'A university student affairs, counselling, gender, or safeguarding office may help with campus procedures.'], ['Local counselling', 'A locally operating licensed or accredited counselling provider may offer confidential support.'], ['Legal information', 'A locally qualified legal aid provider can explain rights and procedures.'], ['Trusted support person', 'A trusted friend, family member, faculty adviser, or mentor may help with practical next steps.']].map(([title, text]) => <article className="workspace-card" key={title}><span className="card-icon"><UsersRound size={20}/></span><span className="sample-tag">VERIFY OFFICIALLY</span><h3>{title}</h3><p>{text}</p></article>)}</div><p className="workspace-note-text">This directory intentionally does not claim verification or invent emergency numbers. Contact details must be checked using the organization's official published channels.</p></>}
@@ -400,7 +401,8 @@ function InstitutionWorkspace({ view }) {
 }
 
 function MetricCard({ icon: Icon, label, value, detail }) {
-  return <article className="workspace-metric"><span className="metric-icon"><Icon size={20}/></span><div><small>{label}</small><strong>{value}</strong>{detail && <span>{detail}</span>}</div></article>
+  const { t } = useApp()
+  return <article className="workspace-metric"><span className="metric-icon"><Icon size={20}/></span><div><small>{t(label)}</small><strong>{value}</strong>{detail && <span>{t(detail)}</span>}</div></article>
 }
 
 function ProgressBar({ value }) {
@@ -408,17 +410,21 @@ function ProgressBar({ value }) {
 }
 
 function FeaturePanel({ title, text, action, children }) {
-  return <section className="feature-panel"><header><div><h3>{title}</h3><p>{text}</p></div>{action}</header>{children}</section>
+  const { t } = useApp()
+  return <section className="feature-panel"><header><div><h3>{t(title)}</h3><p>{t(text)}</p></div>{action}</header>{children}</section>
 }
 
 function ChartPanel({ title, children }) {
-  return <section className="chart-panel"><h3>{title}</h3>{children}</section>
+  const { t } = useApp()
+  return <section className="chart-panel"><h3>{t(title)}</h3>{children}</section>
 }
 
 function Modal({ title, onClose, children }) {
-  return <div className="workspace-modal" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><section role="dialog" aria-modal="true" aria-label={title}><button className="icon-btn modal-x" onClick={onClose} aria-label="Close dialog"><X size={19}/></button><span className="section-kicker">SAFEHER DEMONSTRATION</span><h2>{title}</h2>{children}</section></div>
+  const { t } = useApp()
+  return <div className="workspace-modal" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><section role="dialog" aria-modal="true" aria-label={t(title)}><button className="icon-btn modal-x" onClick={onClose} aria-label={t('close')}><X size={19}/></button><span className="section-kicker">{t('SAFEHER DEMONSTRATION')}</span><h2>{t(title)}</h2>{children}</section></div>
 }
 
 function Notice({ children }) {
-  return children ? <p className="workspace-inline-notice" role="status">{children}</p> : null
+  const { t } = useApp()
+  return children ? <p className="workspace-inline-notice" role="status">{t(children)}</p> : null
 }

@@ -22,7 +22,7 @@ export function AnnouncementMarquee() {
   const { t } = useApp()
   const translated = [t('heroEyebrow'), t('learnCommunity'), t('opportunities'), t('join')]
   return (
-    <div className="announcement-strip" aria-label="SafeHer announcements">
+    <div className="announcement-strip" aria-label="SAFHER announcements">
       <div className="marquee-window">
         <div className="marquee-track announcement-track" aria-hidden="true">
           {[...translated, ...translated].map((message, index) => <span className={`announcement-item ${index >= translated.length ? 'marquee-repeat' : ''}`} key={`${message}-${index}`}>{message}<i>✦</i></span>)}
@@ -44,7 +44,7 @@ export function ServicesMarquee() {
     [t('progress'), BriefcaseBusiness],
   ]
   return (
-    <section className="services-marquee" aria-label="SafeHer services">
+    <section className="services-marquee" aria-label="SAFHER services">
       <div className="services-track marquee-track" aria-hidden="true">
         {[...translatedServices, ...translatedServices].map(([label, Icon], index) => <span className={`service-marquee-item ${index >= translatedServices.length ? 'marquee-repeat' : ''}`} key={`${label}-${index}`}><Icon size={18}/>{label}<i>✦</i></span>)}
       </div>
